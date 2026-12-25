@@ -49,6 +49,7 @@ android {
     if (System.getenv("MIHON_GITHUB_RELEASE").toBoolean()) {
         signingConfigs {
             named("debug") {
+                storeType = System.getenv("storeType") ?: "JKS"
                 storeFile = file(System.getenv("storeFile"))
                 storePassword = System.getenv("storePassword")
                 keyAlias = System.getenv("keyAlias")
