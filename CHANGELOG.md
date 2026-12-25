@@ -11,6 +11,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Other` - for technical stuff.
 
 ## [Unreleased]
+### Added
+- DNS options now match Mirza Stream (including Tiar and a custom DNS server), and the in-app browser uses the selected DNS too
 
 ## [v0.21.3] - 2026-10-26
 ### Added
