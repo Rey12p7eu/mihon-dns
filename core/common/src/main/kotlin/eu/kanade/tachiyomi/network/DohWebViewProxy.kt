@@ -112,7 +112,11 @@ class DohWebViewProxy(
         running.set(false)
         activePort = -1
         activeDns = null
-        try { serverSocket?.close() } catch (_: IOException) {}
+        try {
+            serverSocket?.close()
+        } catch (_: IOException) {
+            // Ignore
+        }
         serverSocket = null
     }
 
@@ -183,6 +187,7 @@ class DohWebViewProxy(
                 handleHttp(client, input, output, method, target, version, headers, dns)
             }
         } catch (_: Exception) {
+            // Ignore
         } finally {
             closeQuietly(client)
         }
@@ -203,7 +208,8 @@ class DohWebViewProxy(
 
         try {
             upstream.soTimeout = SOCKET_TIMEOUT_MS
-            clientOut.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            val established = "HTTP/1.1 200 Connection Established\r\n\r\n"
+            clientOut.write(established.toByteArray(Charsets.ISO_8859_1))
             clientOut.flush()
             relayBidirectional(client, clientIn, clientOut, upstream)
         } finally {
@@ -221,14 +227,18 @@ class DohWebViewProxy(
         headers: List<String>,
         dns: Dns,
     ) {
-        val uri = try { URI(target) } catch (_: Exception) {
+        val uri = try {
+            URI(target)
+        } catch (_: Exception) {
             writeSimpleResponse(clientOut, 400, "Bad Request")
             return
         }
 
         val host = uri.host ?: headers
             .firstOrNull { it.startsWith("Host:", ignoreCase = true) }
-            ?.substringAfter(":")?.trim()?.substringBefore(":")
+            ?.substringAfter(":")
+            ?.trim()
+            ?.substringBefore(":")
             ?: run {
                 writeSimpleResponse(clientOut, 400, "Bad Request")
                 return
@@ -256,7 +266,11 @@ class DohWebViewProxy(
             sb.append(method).append(' ').append(path).append(' ').append(version).append("\r\n")
             for (header in headers) {
                 val lower = header.lowercase()
-                if (lower.startsWith("proxy-connection:") || lower.startsWith("proxy-authorization:") || lower.startsWith("connection:")) {
+                if (
+                    lower.startsWith("proxy-connection:") ||
+                    lower.startsWith("proxy-authorization:") ||
+                    lower.startsWith("connection:")
+                ) {
                     continue
                 }
                 sb.append(header).append("\r\n")
@@ -272,11 +286,15 @@ class DohWebViewProxy(
     }
 
     private fun connectViaDoh(host: String, port: Int, dns: Dns): Socket? {
-        val addresses = try { dns.lookup(host) } catch (e: Exception) {
+        val addresses = try {
+            dns.lookup(host)
+        } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "DoH lookup failed for $host" }
             return null
         }
-        if (addresses.isEmpty()) return null
+        if (addresses.isEmpty()) {
+            return null
+        }
         for (address in addresses) {
             val socket = Socket()
             try {
@@ -300,12 +318,24 @@ class DohWebViewProxy(
 
         val future = relayExecutor.submit {
             copyStream(clientIn, upstreamOut)
-            try { upstream.shutdownOutput() } catch (_: IOException) {}
+            try {
+                upstream.shutdownOutput()
+            } catch (_: IOException) {
+                // Ignore
+            }
         }
 
         copyStream(upstreamIn, clientOut)
-        try { client.shutdownOutput() } catch (_: IOException) {}
-        try { future.get() } catch (_: Exception) {}
+        try {
+            client.shutdownOutput()
+        } catch (_: IOException) {
+            // Ignore
+        }
+        try {
+            future.get()
+        } catch (_: Exception) {
+            // Ignore
+        }
     }
 
     private fun copyStream(input: InputStream, output: OutputStream) {
@@ -317,7 +347,9 @@ class DohWebViewProxy(
                 output.write(buffer, 0, read)
                 output.flush()
             }
-        } catch (_: IOException) {}
+        } catch (_: IOException) {
+            // Ignore
+        }
     }
 
     private fun readLine(input: InputStream): String? {
@@ -325,9 +357,13 @@ class DohWebViewProxy(
         var prev = -1
         while (true) {
             val b = input.read()
-            if (b == -1) return if (sb.isEmpty()) null else sb.toString()
+            if (b == -1) {
+                return if (sb.isEmpty()) null else sb.toString()
+            }
             if (b == '\n'.code) {
-                if (prev == '\r'.code && sb.isNotEmpty()) sb.deleteCharAt(sb.length - 1)
+                if (prev == '\r'.code && sb.isNotEmpty()) {
+                    sb.deleteCharAt(sb.length - 1)
+                }
                 return sb.toString()
             }
             sb.append(b.toChar())
@@ -341,12 +377,15 @@ class DohWebViewProxy(
             val host = if (closing != -1) target.substring(1, closing) else target
             val portPart = if (closing != -1 && closing + 2 <= target.length && target[closing + 1] == ':') {
                 target.substring(closing + 2).toIntOrNull()
-            } else null
+            } else {
+                null
+            }
             host to (portPart ?: defaultPort)
         } else {
             val lastColon = target.lastIndexOf(':')
             if (lastColon != -1) {
-                target.substring(0, lastColon) to (target.substring(lastColon + 1).toIntOrNull() ?: defaultPort)
+                val parsedPort = target.substring(lastColon + 1).toIntOrNull() ?: defaultPort
+                target.substring(0, lastColon) to parsedPort
             } else {
                 target to defaultPort
             }
@@ -355,13 +394,20 @@ class DohWebViewProxy(
 
     private fun writeSimpleResponse(output: OutputStream, code: Int, message: String) {
         try {
-            output.write("HTTP/1.1 $code $message\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            val response = "HTTP/1.1 $code $message\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            output.write(response.toByteArray(Charsets.ISO_8859_1))
             output.flush()
-        } catch (_: IOException) {}
+        } catch (_: IOException) {
+            // Ignore
+        }
     }
 
     private fun closeQuietly(socket: Socket?) {
-        try { socket?.close() } catch (_: IOException) {}
+        try {
+            socket?.close()
+        } catch (_: IOException) {
+            // Ignore
+        }
     }
 
     private fun buildDohDns(config: DohConfig): Dns? {
@@ -377,8 +423,13 @@ class DohWebViewProxy(
             PREF_DNS_CANADIAN_SHIELD -> builder.dohCanadianShield()
             PREF_DNS_TIAR -> builder.dohTiar()
             PREF_DNS_CUSTOM -> {
-                val bootstrapIps = config.customBootstrapIps.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                if (!builder.addCustomDns(config.customUrl, bootstrapIps)) return null
+                val bootstrapIps = config.customBootstrapIps
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                if (!builder.addCustomDns(config.customUrl, bootstrapIps)) {
+                    return null
+                }
             }
             PREF_DNS_ADGUARD_DNS -> builder.dohAdGuardDnsCom()
             PREF_DNS_CENSURFRIDNS_ANYCAST -> builder.dohCensurfridnsAnycast()
