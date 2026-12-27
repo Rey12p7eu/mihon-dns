@@ -62,7 +62,9 @@ class WebViewActivity : BaseActivity() {
             finish()
             return
         }
-
+        
+        network.syncWebViewDoh()
+        
         val url = intent.extras?.getString(URL_KEY) ?: return
         assistUrl = url
 
