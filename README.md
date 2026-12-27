@@ -1,7 +1,9 @@
 # Mihon (DNS build)
 
 > Build tidak resmi dari Mihon v0.21.3 dengan satu perubahan: daftar DNS over HTTPS
-> diganti daftar Mirza Stream dan browser bawaan dipaksa memakai DNS terpilih.
+> diganti daftar Mirza Stream untuk koneksi source/extension. Browser bawaan
+> (WebView) berperilaku seperti Mihon resmi: mengikuti jaringan WebView /
+> Private DNS Android, bukan DNS terpilih di aplikasi.
 > Nama, ikon, dan package (`app.mihon`) sama seperti Mihon resmi, tetapi APK ini
 > ditandatangani kunci berbeda sehingga tidak bisa dipasang menimpa Mihon resmi
 > (dan sebaliknya). Seluruh kredit tetap milik proyek Mihon; lisensi Apache-2.0.
