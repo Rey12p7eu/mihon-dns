@@ -8,6 +8,9 @@ import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import mihon.core.metro.AppCoroutineScope
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -25,6 +28,22 @@ class NetworkHelper(
 ) {
 
     val cookieJar = AndroidCookieJar()
+    private val dohWebViewProxy = DohWebViewProxy(preferences)
+
+    init {
+        dohWebViewProxy.sync()
+        combine(
+            preferences.dohProvider.changes(),
+            preferences.customDnsUrl.changes(),
+            preferences.customDnsBootstrapIps.changes(),
+        ) { _, _, _ -> }
+            .onEach { dohWebViewProxy.sync() }
+            .launchIn(scope)
+    }
+
+    fun syncWebViewDoh() {
+        dohWebViewProxy.sync()
+    }
 
     private fun clientBuilder(): OkHttpClient.Builder = run {
         val builder = OkHttpClient.Builder()
